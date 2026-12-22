@@ -70,3 +70,33 @@ def test_wilson_interval():
     lo, hi = wilson(50, 100)
     assert lo < 0.5 < hi and hi - lo < 0.21
     assert wilson(0, 10)[0] == 0.0
+
+
+def test_shared_inbound_timer_tells_all_inbound_peers_together(topo):
+    quiet = RelayParams(latency_median=1e-9, latency_sigma=0.0)  # isolate the relay timers
+    prop = diffusion(topo, 0, np.random.default_rng(11), quiet)
+    assert prop.inbound_wait is not None and np.isfinite(prop.inbound_wait).all()
+    checked = 0
+    for u in range(topo.n):
+        told = prop.arrival[u] + prop.inbound_wait[u]
+        for v in topo.inbound[u]:
+            if prop.parent[v] == u:
+                assert abs(prop.arrival[v] - told) < 1e-6
+                checked += 1
+    assert checked > 0
+
+
+def test_extra_supernode_connections_only_help_with_independent_timers(topo):
+    honest = np.ones(topo.n, dtype=bool)
+
+    def mean_delay(shared, k):
+        params = RelayParams(shared_inbound_timer=shared)
+        rng = np.random.default_rng(12)
+        prop = diffusion(topo, 3, rng, params)
+        ts = adv.supernode_timestamps(prop, honest, rng, connections=k, p=params)
+        return float(np.mean(ts - prop.announce))
+
+    assert mean_delay(False, 16) < 0.3 * mean_delay(False, 1)       # min of 16 timers
+    assert abs(mean_delay(True, 16) - mean_delay(True, 1)) < 0.5    # one shared tick
+    assert diffusion(topo, 3, np.random.default_rng(1),
+                     RelayParams(shared_inbound_timer=False)).inbound_wait is None

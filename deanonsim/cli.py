@@ -54,17 +54,24 @@ def plot_spy(rows, out: Path):
 
 
 def plot_supernode(rows, out: Path):
+    """First-timestamp estimator under both inbound-timer models. (The
+    reporter-centre rows are in the CSV; they track first-timestamp.)"""
     fig, ax = plt.subplots(figsize=(6, 4))
+    labels = {"shared": "shared inbound timer (Bitcoin Core)",
+              "independent": "independent timer per link"}
     for name in ex.PROTOCOLS:
-        for est, ls in (("first-timestamp", "-"), ("reporter-centre", "--")):
-            r = [x for x in rows if x["protocol"] == name and x["estimator"] == est]
+        for timer, ls in (("shared", "-"), ("independent", "--")):
+            r = [x for x in rows if x["protocol"] == name and x["inbound_timer"] == timer
+                 and x["estimator"] == "first-timestamp"]
             xs = [x["connections"] for x in r]
             ax.plot(xs, [x["accuracy"] for x in r], "o" + ls, color=COLORS[name],
-                    label=f"{name}, {est}")
+                    label=f"{name}, {labels[timer]}")
+            ax.fill_between(xs, [x["ci_low"] for x in r], [x["ci_high"] for x in r],
+                            color=COLORS[name], alpha=0.12)
     ax.set_xscale("log", base=2)
-    _style(ax, "Supernode eavesdropper", "adversary connections per node",
+    _style(ax, "Supernode eavesdropper (first-timestamp)", "adversary connections per node",
            "P(source correctly identified)")
-    ax.legend(frameon=False, fontsize=8)
+    ax.legend(frameon=False, fontsize=7.5)
     fig.tight_layout()
     fig.savefig(out, dpi=160)
     plt.close(fig)

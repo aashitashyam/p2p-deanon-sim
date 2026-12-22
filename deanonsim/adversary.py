@@ -10,7 +10,9 @@ Two adversary models from the literature:
 * **Supernode eavesdropper** (Biryukov, Khovratovich & Pustogarov, CCS 2014;
   Koshy et al., FC 2014): a well-provisioned observer opens ``k`` inbound
   connections to every reachable node and timestamps the first announcement
-  it hears from each one.
+  it hears from each one. Extra connections only help when each inbound link
+  has its own relay timer; with Bitcoin Core's shared inbound timer all ``k``
+  connections are told at the same instant.
 
 Estimators return a single guess for the source; accuracy over many random
 sources is the probability of correct deanonymization (the recall metric
@@ -48,11 +50,19 @@ def first_spy(prop: Propagation, spies: np.ndarray) -> int:
 def supernode_timestamps(prop: Propagation, honest: np.ndarray, rng: np.random.Generator,
                          connections: int = 1, p: RelayParams | None = None) -> np.ndarray:
     """Time at which the supernode first hears each honest node announce.
-    The supernode is an inbound peer of everyone, so each of its `k` links is
-    trickled at the inbound rate; it keeps the minimum."""
+
+    The supernode is an inbound peer of everyone. If the propagation used a
+    shared inbound timer (``prop.inbound_wait`` is set), all of its `k` links
+    to a node are told on that node's single inbound tick, the same one its
+    honest inbound peers hear, so `k` makes no difference. Otherwise each
+    link is trickled independently at the inbound rate and the supernode
+    keeps the earliest of its `k` links."""
     p = p or RelayParams()
     n = len(prop.announce)
-    delays = rng.exponential(p.mean_delay_inbound, size=(connections, n)).min(axis=0)
+    if prop.inbound_wait is not None:
+        delays = prop.inbound_wait
+    else:
+        delays = rng.exponential(p.mean_delay_inbound, size=(connections, n)).min(axis=0)
     lat = p.latency_median * np.exp(p.latency_sigma * rng.standard_normal(n))
     ts = prop.announce + delays + lat
     ts[~honest] = np.inf
