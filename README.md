@@ -1,5 +1,7 @@
 # p2p-deanon-sim
 
+![tests](https://github.com/aashitashyam/p2p-deanon-sim/actions/workflows/tests.yml/badge.svg)
+
 **How well can an adversary link a Bitcoin transaction to the IP of the node that created it, and how much does Dandelion++ help?**
 
 `deanonsim` is a small, tested Python simulator for studying **transaction deanonymization on Bitcoin-like peer-to-peer networks**. It models the overlay topology, the two relay protocols used in practice (Bitcoin Core's *diffusion* and *Dandelion++*), and two adversary models from the literature. Then it measures how often each attack finds the true source.
